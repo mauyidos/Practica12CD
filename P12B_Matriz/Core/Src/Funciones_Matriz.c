@@ -10,8 +10,9 @@
 
 /*
  * La siguiente función devuelve un dato de 16 bits con las siguientes características:
- * row es el dato de los pixeles encendidos en la columna
- * col es el dato de la columna activa, tiene que estar negado para funcionar correctamente.
+ * row es el dato de los pixeles encendidos en la columna de arriba hacia abajo (menos significativo).
+ * col es el dato de la columna activa de izquierda a derecha (menos significativo).
+ * col tiene que estar negado para funcionar correctamente.
  * Los bits 0-7 describen al puerto A del expansor.
  * Los bits 8-15 describen al puerto B del expansor.
  */

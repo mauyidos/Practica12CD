@@ -37,7 +37,7 @@
 											1088BS
 									 1  2  3  4  5  6  7  8
 		- El desplazamiento de las tierras se tiene que llevar a cabo con las columnas.
-		- La imagen que se utilizará es la siguiente:
+		- Primer frame:
 			0 0 0 0 0 0 0 0
 			0 1 0 0 0 1 0 0
 			0 0 1 1 1 0 0 0
@@ -46,7 +46,7 @@
 			0 1 1 1 1 1 0 0
 			1 1 0 0 0 1 1 0
 			0 0 0 0 0 0 0 0
-		- Segundo frame (puede que no se encuentre para la versión final):
+		- Segundo frame:
 			0 0 0 0 0 0 0 0
 			0 1 0 0 0 1 0 0
 			0 0 1 1 1 0 0 0
@@ -61,10 +61,12 @@
 		- B[0,1]: 9, 10, 11, 12, 13, 14, 15, 16
 
 	- DipSwitch [4,1]: A0, A1, A2, A3.
-		- A0: Activar imagen dinámica.
-		- A1: Corrimiento hacia la izquierda (0) o derecha (1).
-		- A2: Corrimiento hacia abajo (0) o arriba (1) (puede que no se encuentre para la versión final).
-		- A3: Animación con 2 frames (puede que no se encuentre para la versión final).
+		- A0: Corrimiento en x
+		- A1: Dirección del corrimiento en x: 0 izquierda, 1 derecha.
+		- A2: Corrimiento hacia abajo.
+		- A3: Animación con 2 frames.
+
+	- Botón A5: Forza la lectura de los interruptores.
 ====================================================================*/
 
 /*********************************************************************
@@ -74,75 +76,95 @@
 /********************** Bibliotecas a utilizar **********************/
 #include "stm32f4xx.h"
 
+#include "EXTI_Config.h"
 #include "Funciones_Matriz.h"
 #include "GPIO_Config.h"
 #include "I2C_Config.h"
 #include "MCP23017.h"
 #include "TIMx_Config.h"
+
 /********************* Constantes de compilador *********************/
-//Imagen dinámica/estática'
+//Corrimiento en x
 #define	SW4	 GPIOA,GPIO_IDR_ID0
 //Derecha/Izquierda'
 #define	SW3	 GPIOA,GPIO_IDR_ID1
-//Sin uso actual
+//Corrimiento hacia abajo
 #define	SW2	 GPIOA,GPIO_IDR_ID2
-//Sin uso actual
+//Animacion
 #define	SW1	 GPIOA,GPIO_IDR_ID3
 
 /******************* Variables globales de proceso ******************/
-//Variables para la columna y fila activa
-uint8_t col = (1 << 7), row = 0;
-//Datos de la imagen inicial
-uint8_t rowF1[8] = {
-	//R:  12345678
-		0b00011010,	//Datos de ROW en COL1
-		0b01011110,	//C2
-		0b00110100,	//C3
-		0b00111100,	//C4
-		0b00110100,	//C5
-		0b01011110,	//C6
-		0b00011010,	//C7
-		0b00000000	//C8
-};
-/*/Datos iniciales del segundo frame
-uint8_t rowF2[8] = {
-	//R:  12345678
-		0b00001100,	//Datos de ROW en COL1
-		0b01011110,	//C2
-		0b00110110,	//C3
-		0b00111100,	//C4
-		0b00110110,	//C5
-		0b01011110,	//C6
-		0b00001100,	//C7
-		0b00000000	//C8
-};*/
 //Banderas
 //Actualización de columna
 uint8_t actualizar = 1;
 //Actualización de posición o frame.
 uint8_t movimiento = 0;
 //Imagen dinámica
-uint8_t dinamico = 0, RnL = 0; //UnD = 0, animacion = 0;
+uint8_t desplazamientoX = 0, RnL = 0, down = 0, animacion = 0;
 
 /***************** Prototipos de funciones a utilizar ***************/
 
 /************************ Programa principal ************************/
 int main(void){
 /*------------------ Variables locales de proceso ------------------*/
+	//Variables para la columna y fila activa.
+	uint8_t colTemp = 0, rowTemp = 0;
+
+	//Variables para recorrer las columnas y filas.
+	uint8_t offsetX = 0, offsetY = 0;
+
+	//Variables para la columna y fila a usar.
+	uint8_t col = 0, row = 0;
+
+	//Variables para enviar al expansor de pines
 	uint16_t dato = 0;
 	uint8_t datos[2] = {0,0};
-	uint8_t i = 0;
 
-	row = 0xFF;
+	//Datos del primer frame
+	uint8_t rowMemory[16] = {
+			//Datos del primer frame
+		//R:  12345678
+			0b00011010,	//Datos de ROW en COL1
+			0b01011110,	//C2
+			0b00110100,	//C3
+			0b00111100,	//C4
+			0b00110100,	//C5
+			0b01011110,	//C6
+			0b00011010,	//C7
+			0b00000000,	//C8
+			//Datos del segundo frame
+		//R:  12345678
+			0b00001100,	//Datos de ROW en COL1
+			0b01011110,	//C2
+			0b00110110,	//C3
+			0b00111100,	//C4
+			0b00110110,	//C5
+			0b01011110,	//C6
+			0b00001100,	//C7
+			0b00000000	//C8
+	};
+
+	//Selección del frame
+	uint8_t frame = 0;
+
+	//Variable para llevar a cabo el recorrido de columnas
+	uint8_t i = 0;
 
 /*-------------- Configuración de periféricos (SETUP) --------------*/
 	GPIOA_Config();
+	//Lectura inicial de los interruptores
+	desplazamientoX = GPIO_ReadPin(SW4);
+	RnL = GPIO_ReadPin(SW3);
+	down = GPIO_ReadPin(SW2);
+	animacion = GPIO_ReadPin(SW1);
+
+	EXTIs_Config();
 
 	I2C1_Inicializar_Maestro();
     MCP23017_Inicializar();
 
 	TIM11_Config();	//Reloj utilizado para crear una imagen en la matriz a 60 Hz.
-	//TIM10_Config();	//Reloj utilizado para los movimientos en la imagen a 2 Hz.
+	TIM10_Config();	//Reloj utilizado para los movimientos en la imagen a 2 Hz.
 
 /*--------------------- Ciclo infinito (LOOP) ----------------------*/
 	while(1){
@@ -151,10 +173,12 @@ int main(void){
 			actualizar = 0;
 
 			//Se obtiene la columna a utilizar
-			col = ~(1 << (7 - i));
+			colTemp = ~(1 << (7 - i));
+			col = (colTemp >> offsetX) | (colTemp << (8 - offsetX));
 
 			//A partir de la columna, se obtiene el dato que deben de tener las filas.
-			row = rowF1[i];
+			rowTemp = rowMemory[i + (8 * frame)];
+			row = (rowTemp >> offsetY) | (rowTemp << (8 - offsetY));
 
 			//Se registra la iteración o se reinicia.
 			if(i < 7) i++;
@@ -169,8 +193,24 @@ int main(void){
 		}
 
 		//Imagen dinámica
-		if(dinamico & movimiento){
+		if(movimiento){
 			movimiento = 0;
+
+			if(RnL & desplazamientoX){
+				if(offsetX < 7) offsetX++;
+				else offsetX = 0;
+			}
+			if((!RnL) & desplazamientoX){
+				if(offsetX > 0) offsetX--;
+				else offsetX = 7;
+			}
+
+			if(down){
+				if(offsetY < 7) offsetY++;
+				else offsetY = 0;
+			}
+
+			if(animacion) frame ^= 1U;
 		}
 	}
 }
@@ -184,9 +224,9 @@ void TIM1_TRG_COM_TIM11_IRQHandler(void){
 	TIM11->SR &= ~TIM_SR_UIF;
 }
 
-//Cambio en el interruptor del dinamismo de la imagen.
+//Cambio en el interruptor del desplazamiento en x de la imagen.
 void EXTI0_IRQHandler(void){
-	dinamico = GPIO_ReadPin(SW4);
+	desplazamientoX = GPIO_ReadPin(SW4);
 	EXTI->PR |= EXTI_PR_PR0;
 }
 
@@ -196,9 +236,9 @@ void EXTI1_IRQHandler(void){
 	EXTI->PR |= EXTI_PR_PR1;
 }
 
-/*/Cambio en el interruptor del corrimiento hacia abajo o arriba.
+//Cambio en el interruptor del corrimiento hacia abajo.
 void EXTI2_IRQHandler(void){
-	UnD = GPIO_ReadPin(SW2);
+	down = GPIO_ReadPin(SW2);
 	EXTI->PR |= EXTI_PR_PR2;
 }
 
@@ -206,7 +246,16 @@ void EXTI2_IRQHandler(void){
 void EXTI3_IRQHandler(void){
 	animacion = GPIO_ReadPin(SW1);
 	EXTI->PR |= EXTI_PR_PR3;
-}*/
+}
+
+//Forzar lectura de los interruptores
+void EXTI9_5_IRQHandler(void){
+	desplazamientoX = GPIO_ReadPin(SW4);
+	RnL = GPIO_ReadPin(SW3);
+	down = GPIO_ReadPin(SW2);
+	animacion = GPIO_ReadPin(SW1);
+	EXTI->PR |= (EXTI_PR_PR7 | EXTI_PR_PR5);
+}
 
 //Reloj para los movimientos
 void TIM1_UP_TIM10_IRQHandler(void){

@@ -46,7 +46,7 @@ void TIM10_Config(void){
 	TIM10->CR1  |= TIM_CR1_CEN;
 
 	NVIC_EnableIRQ(TIM1_UP_TIM10_IRQn);
-	NVIC_SetPriority(TIM1_UP_TIM10_IRQn, 2);
+	NVIC_SetPriority(TIM1_UP_TIM10_IRQn, 3);
 }
 
 void TIM11_Config(void){
@@ -63,5 +63,5 @@ void TIM11_Config(void){
 	TIM11->CR1  |= TIM_CR1_CEN;
 
 	NVIC_EnableIRQ(TIM1_TRG_COM_TIM11_IRQn);
-	NVIC_SetPriority(TIM1_TRG_COM_TIM11_IRQn, 1);
+	NVIC_SetPriority(TIM1_TRG_COM_TIM11_IRQn, 2);
 }
