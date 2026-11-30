@@ -41,8 +41,9 @@ void TIM11_Config(void){
 	RCC->APB2ENR |= RCC_APB2ENR_TIM11EN;
 
 	TIM11->PSC = 16000 - 1;	//Periodo de 1 ms o frecuencia de 1 kHz
-	//Se usará al menos 60 Hz: 1000 ms/ 60 = 16.67. Se usarán 16 ms.
-	TIM11->ARR = 16 - 1;
+	// Se usarán al menos 60 Hz para cada columna: 1000 ms/ (60 * 8) = 2.08 = 2
+	TIM11->ARR = 2 - 1;
+	//TIM11->ARR = 250 - 1;	//Para pruebas con 4 Hz
 	TIM11->CNT = 0;
 
 	TIM11->DIER |= TIM_DIER_UIE;

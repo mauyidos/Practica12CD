@@ -5,6 +5,8 @@
 #include "I2C_Config.h"
 #include "MCP23017.h"
 
+#include "Funciones_Matriz.h"
+
 /************* Desarrollo de los prototipos de funciones ************/
 void MCP23017_Inicializar(void){
 	//0 pin como salida, 0 pull up deshabilitado
