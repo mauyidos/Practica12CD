@@ -36,8 +36,7 @@
 								R8	 O  O  O  O  O  O  O  O
 											1088BS
 									 1  2  3  4  5  6  7  8
-		- El desplazamiento de las tierras se tiene que llevar a cabo
-		  con las columnas.
+		- El desplazamiento de las tierras se tiene que llevar a cabo con las columnas.
 		- La imagen que se utilizará es la siguiente:
 			0 0 0 0 0 0 0 0
 			0 1 0 0 0 1 0 0
@@ -47,7 +46,7 @@
 			0 1 1 1 1 1 0 0
 			1 1 0 0 0 1 1 0
 			0 0 0 0 0 0 0 0
-		- Segundo frame (referencia, puede que no se encuentre para la versión final)
+		- Segundo frame (puede que no se encuentre para la versión final):
 			0 0 0 0 0 0 0 0
 			0 1 0 0 0 1 0 0
 			0 0 1 1 1 0 0 0
@@ -56,11 +55,16 @@
 			1 1 1 1 1 1 1 0
 			0 1 1 0 1 1 0 0
 			0 0 0 0 0 0 0 0
-	- Expansor MCP23017 a pin de la matriz:
-		-A[0,1]: 1, 2, 3, 4, 5, 6, 7, 8
-		-B[0,1]: 9, 10, 11, 12, 13, 14, 15, 16
 
-	- DipSwitch [4,1]: A0, A1, A2, A3
+	- Expansor MCP23017 a pin de la matriz:
+		- A[0,1]: 1, 2, 3, 4, 5, 6, 7, 8
+		- B[0,1]: 9, 10, 11, 12, 13, 14, 15, 16
+
+	- DipSwitch [4,1]: A0, A1, A2, A3.
+		- A0: Activar imagen dinámica.
+		- A1: Corrimiento hacia la izquierda (0) o derecha (1).
+		- A2: Corrimiento hacia abajo (0) o arriba (1) (puede que no se encuentre para la versión final).
+		- A3: Animación con 2 frames (puede que no se encuentre para la versión final).
 ====================================================================*/
 
 /*********************************************************************
@@ -113,7 +117,12 @@ uint8_t rowF2[8] = {
 		0b00000000	//C8
 };*/
 //Banderas
+//Actualización de columna
 uint8_t actualizar = 1;
+//Actualización de posición o frame.
+uint8_t movimiento = 0;
+//Imagen dinámica
+uint8_t dinamico = 0, RnL = 0; //UnD = 0, animacion = 0;
 
 /***************** Prototipos de funciones a utilizar ***************/
 
@@ -132,7 +141,8 @@ int main(void){
 	I2C1_Inicializar_Maestro();
     MCP23017_Inicializar();
 
-	TIM11_Config();
+	TIM11_Config();	//Reloj utilizado para crear una imagen en la matriz a 60 Hz.
+	//TIM10_Config();	//Reloj utilizado para los movimientos en la imagen a 2 Hz.
 
 /*--------------------- Ciclo infinito (LOOP) ----------------------*/
 	while(1){
@@ -140,17 +150,15 @@ int main(void){
 		if(actualizar){
 			actualizar = 0;
 
-			//Se lleva a cabo el corrimiento de columnas
-			if(col == 1) col = (1 << 7);
-			else col = col >> 1;
+			//Se obtiene la columna a utilizar
+			col = ~(1 << (7 - i));
 
 			//A partir de la columna, se obtiene el dato que deben de tener las filas.
-			for(i = 0; i < 8; i++){
-				if(col == (1 << (7 - i))){
-					row = rowF1[i];
-					break;
-				}
-			}
+			row = rowF1[i];
+
+			//Se registra la iteración o se reinicia.
+			if(i < 7) i++;
+			else i = 0;
 
 			//Se obtienen las cadenas que se tienen que enviar al expansor.
 			dato = MatrizDato(row,col);
@@ -159,16 +167,52 @@ int main(void){
 
 			I2C1_EscribirRegistros(DIR_MCP23017, OLATA, datos, 2);
 		}
+
+		//Imagen dinámica
+		if(dinamico & movimiento){
+			movimiento = 0;
+		}
 	}
 }
 
 /************* Desarrollo de los prototipos de funciones ************/
+
+/************* Desarrollo de las rutinas de interrupción ************/
+//Reloj para las columnas
 void TIM1_TRG_COM_TIM11_IRQHandler(void){
 	actualizar = 1;
 	TIM11->SR &= ~TIM_SR_UIF;
 }
 
-/************* Desarrollo de las rutinas de interrupción ************/
+//Cambio en el interruptor del dinamismo de la imagen.
+void EXTI0_IRQHandler(void){
+	dinamico = GPIO_ReadPin(SW4);
+	EXTI->PR |= EXTI_PR_PR0;
+}
+
+//Cambio en el interruptor del corrimiento hacia la izquierda o derecha.
+void EXTI1_IRQHandler(void){
+	RnL = GPIO_ReadPin(SW3);
+	EXTI->PR |= EXTI_PR_PR1;
+}
+
+/*/Cambio en el interruptor del corrimiento hacia abajo o arriba.
+void EXTI2_IRQHandler(void){
+	UnD = GPIO_ReadPin(SW2);
+	EXTI->PR |= EXTI_PR_PR2;
+}
+
+//Cambio en el interruptor de la animación
+void EXTI3_IRQHandler(void){
+	animacion = GPIO_ReadPin(SW1);
+	EXTI->PR |= EXTI_PR_PR3;
+}*/
+
+//Reloj para los movimientos
+void TIM1_UP_TIM10_IRQHandler(void){
+	movimiento = 1;
+	TIM10->SR &= ~TIM_SR_UIF;
+}
 
 //====================================================================
 
