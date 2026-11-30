@@ -15,6 +15,6 @@ void TIM4_Config(void);
 void TIM5_Config(void);
 void TIM9_Config(void);
 void TIM10_Config(void);
-void TIM11_Config(void);	//Se usa para recorrer la imagen en la matriz
+void TIM11_Config(void);
 
 #endif /* INC_TIMX_CONFIG_H_ */

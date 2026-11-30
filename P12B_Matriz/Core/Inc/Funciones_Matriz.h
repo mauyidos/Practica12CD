@@ -12,7 +12,7 @@
 #ifndef INC_FUNCIONES_MATRIZ_H_
 #define INC_FUNCIONES_MATRIZ_H_
 
-//Devuelve un dato de 16 bits que describe los pines en orden 1-16
+//Devuelve un dato de 16 bits que describe los pines conectados del expansor a la matriz
 uint16_t MatrizDato(uint8_t col, uint8_t row);
 
 #endif /* INC_FUNCIONES_MATRIZ_H_ */
